@@ -1,0 +1,97 @@
+﻿#
+#
+#
+# Set up simulation parameters
+units           metal
+atom_style      atomic
+boundary        p p p
+
+# Read in the H-doped bicrystal structure
+read_data      trilayer2homo.data
+
+
+mass 1 55.845
+mass 2 1.008
+
+timestep 0.00025
+
+# -----------------------------
+# Interatomic Potential
+# (Adjust the pair_style and pair_coeff commands according to your system)
+# For example, using an EAM potential that supports Fe-H:
+pair_style      meam #eam/fs  #meam
+pair_coeff      * * library.meam Fe H FeH.meam Fe H #Fe_H_Kumar2023.eam.fs Fe H  #library.meam  Fe H FeH.meam Fe H
+
+delete_atoms overlap 0.5 all all
+
+group iron type 1
+group hydrogen type 2
+
+fix 1 all box/relax iso 0.0
+
+# -----------------------------
+# Energy Minimization
+# -----------------------------
+min_style       cg
+minimize        1.0e-12 1.0e-12 1000000 1000000
+
+unfix 1
+
+thermo		1000
+
+reset_timestep 0
+
+# -----------------------------
+# Prepare for NVE Dynamics
+# -----------------------------
+# Create initial velocities at 300 K if not already defined
+#fix fz iron setforce 0.0 0.0 0.0
+
+fix fe_restraint iron spring/self 10.0
+
+
+velocity        hydrogen create 300 4928459 mom yes rot no dist gaussian
+
+
+
+# Dump simulation data (including positions, velocities, etc.) in lammpstrj format
+dump            myDump all custom 40000 dump.Hmove.lammpstrj id type x y z vx vy vz
+dump_modify     myDump element Fe H
+
+
+
+# -----------------------------
+# NVE Relaxation
+# -----------------------------
+#fix             1 all nve
+
+# Run NVE simulation for 10,000 timesteps (adjust as necessary)
+#run             20000
+#unfix		1
+
+# -----------------------------
+# NVT Simulation at 300K: 10,000 Timesteps
+# -----------------------------
+fix             2 hydrogen nvt temp 300 300 0.1
+run             80000000
+unfix           2
+
+
+
+# npt at 0atm and 300K
+#fix             3 all npt temp 300 300 0.1 iso 0 0 1.0
+#run             50000
+#unfix           3
+
+
+# -----------------------------
+# Clean-up and Output
+# -----------------------------
+restart 4000000 restart.*.Hmove
+
+
+
+write_data      20ns_final_Hmove.lmp
+
+# End of script
+
